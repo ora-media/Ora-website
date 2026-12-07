@@ -73,7 +73,8 @@ const groups: Item[][] = [
   videoSet('hospitality'),
   videoSet('real-estate'),
   videoSet('schools'),
-  range(8).map(n => ({ src: `${MEDIA_BASE}/images/work/video/${n}.mp4`, type: 'video' as const, ind: 'food-beverage', title: 'Food & Beverage' })),
+  // These eight have no poster on R2, so theirs ship with the site.
+  range(8).map(n => ({ src: `${MEDIA_BASE}/images/work/video/${n}.mp4`, poster: `/images/work/video-posters/${n}.jpg`, aspect: '1080 / 1920', type: 'video' as const, ind: 'food-beverage', title: 'Food & Beverage' })),
   photoSet('real-estate/', [11, 11, 11, 11], 'real-estate'),
   social.flatMap(c => range(16).map(n => ({ src: `/images/work/social/${c.id}/${n}.jpg`, type: 'social' as const, ind: 'food-beverage', title: c.title, desc: c.desc }))),
   photoSet('hospitality/', [11, 7], 'hospitality'),
