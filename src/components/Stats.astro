@@ -6,6 +6,13 @@ const stats = [
   { label: 'Shoots', value: '+400' },
   { label: 'Campaigns', value: '+250' },
 ];
+// The row is a ring: every stat is rendered twice so one can slide out on
+// the left while its twin slides in on the right. --p is the slot offset
+// from the centre (0 = highlighted); anything beyond ±2 is off-stage.
+const ring = [...stats, ...stats];
+const START = 2;
+const offset = (k: number, c: number) => { const d = (((k - c) % ring.length) + ring.length) % ring.length; return d > ring.length / 2 - 1 ? d - ring.length : d; };
+const dist = (p: number) => (Math.abs(p) > 2 ? 'off' : String(Math.abs(p)));
 // Client logos — PNGs in /public/images/clients/. Split across two
 // marquee rows so each row has a different mix drifting in opposite
 // directions.
@@ -15,8 +22,8 @@ const bottomLogos = ['12.png', '13.png', '14.png', '15.png', '16.png', '17.png',
 <section class="stats-section">
   <div class="container">
     <div class="reveal stats-row" data-stats>
-      {stats.map((s, i) => (
-        <div class={`stat ${i === 0 ? 'is-active' : ''}`}>
+      {ring.map((s, k) => (
+        <div class="stat" style={`--p:${offset(k, START)}`} data-d={dist(offset(k, START))} aria-hidden={k >= stats.length ? 'true' : undefined}>
           <span class="stat-label">{s.label}</span>
           <span class="stat-num">{s.value}</span>
         </div>
@@ -34,22 +41,31 @@ const bottomLogos = ['12.png', '13.png', '14.png', '15.png', '16.png', '17.png',
   .stats-section { position: relative; z-index: 1; padding: 0 0 calc(var(--section) - 20px); }
 
   .stats-row {
-    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
-    border-top: 1px solid rgba(255,255,255,.08); border-bottom: 1px solid rgba(255,255,255,.08);
+    --w: 20%;
+    display: grid; overflow: hidden; touch-action: pan-y;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+            mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
   }
-  .stat { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 44px 12px; }
-  .stat + .stat { border-left: 1px solid rgba(255,255,255,.08); }
+  .stat {
+    grid-area: 1 / 1; justify-self: center; width: var(--w);
+    display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 44px 12px;
+    transform: translateX(calc(var(--p) * 100%)) scale(var(--s, 1));
+    transition: transform .9s cubic-bezier(.22,1,.36,1), opacity .6s ease;
+    cursor: pointer; user-select: none;
+  }
+  .stat[data-d="0"]   { --s: 1.1; cursor: default; }
+  .stat[data-d="1"]   { --s: .86; opacity: .5; }
+  .stat[data-d="2"]   { --s: .72; opacity: .28; }
+  .stat[data-d="off"] { --s: .6;  opacity: 0; pointer-events: none; }
   .stat-label { font-weight: 600; font-size: 16px; line-height: 1; letter-spacing: .3px; color: var(--faint); transition: color .5s ease; white-space: nowrap; }
   .stat-num {
     padding: 0 4px;
     font-family: 'Alumni', sans-serif; font-size: 88px; line-height: 1.1;
-    background: linear-gradient(180deg, rgba(240,149,90,.6), rgba(138,61,31,.55));
+    background: linear-gradient(180deg, #ffb066, #c25a26);
     -webkit-background-clip: text; background-clip: text; color: transparent;
-    transform: scale(.9);
-    transition: transform .6s cubic-bezier(.34,1.25,.5,1);
   }
-  .stat.is-active .stat-label { color: #efe7de; }
-  .stat.is-active .stat-num { background-image: linear-gradient(180deg, #ffb066, #c25a26); transform: scale(1.08); }
+  .stat[data-d="0"] .stat-label { color: #efe7de; }
+  @media (prefers-reduced-motion: reduce) { .stat { transition: none; } }
 
   .logos { display: flex; flex-direction: column; gap: 12px; margin-top: 72px; }
   .logo-row {
@@ -72,26 +88,13 @@ const bottomLogos = ['12.png', '13.png', '14.png', '15.png', '16.png', '17.png',
     .stat-label { font-size: 14px; letter-spacing: .2px; }
     .stat-num { font-size: 54px; }
   }
-  /* Phones: auto-rotating carousel. The active card centers itself in
-     the viewport; non-active cards sit dim on either side. */
+  /* Phones: wider slots, so the centre stat sits between two peeking ones. */
   @media (max-width: 599px) {
     .stats-section .container { padding: 0; }
-    .stats-row {
-      display: flex; gap: 20px; overflow-x: auto; scroll-snap-type: x mandatory;
-      padding: 20px 50% 24px; border: 0; scrollbar-width: none;
-    }
-    .stats-row::-webkit-scrollbar { display: none; }
-    .stat, .stat + .stat {
-      flex: none; width: 180px; scroll-snap-align: center;
-      align-items: center; gap: 8px; padding: 20px 10px;
-      border: 0; background: transparent;
-      opacity: .35;
-      transition: opacity .5s ease, transform .5s cubic-bezier(.34,1.25,.5,1);
-      transform: scale(.92);
-    }
-    .stat.is-active { opacity: 1; transform: scale(1); background: transparent; }
+    .stats-row { --w: 50%; }
+    .stat { gap: 8px; padding: 28px 6px; }
     .stat-label { font-size: 15px; }
-    .stat-num { font-size: 68px; padding: 0 2px; transform: none !important; }
+    .stat-num { font-size: 68px; padding: 0 2px; }
     .logos { gap: 8px; margin-top: 44px; }
     .logo-row { padding: 10px 0; -webkit-mask-image: none; mask-image: none; background: rgba(255,255,255,.04); }
     .logo-track-l, .logo-track-r { animation-duration: 36s; }
@@ -101,27 +104,36 @@ const bottomLogos = ['12.png', '13.png', '14.png', '15.png', '16.png', '17.png',
 </style>
 
 <script>
-  // Cycle the highlighted stat once the row is on screen. On phones
-  // the row is a scroll-snap carousel, so also center the active card.
+  // Rotate the ring one slot at a time; whatever lands in the centre is
+  // the highlighted stat. Click a side stat or swipe to turn it by hand.
   const row = document.querySelector<HTMLElement>('[data-stats]');
   if (row) {
     const items = Array.from(row.querySelectorAll<HTMLElement>('.stat'));
-    const isPhone = () => window.matchMedia('(max-width: 599px)').matches;
-    let i = 0, timer: number | null = null, paused = false;
-    row.addEventListener('mouseenter', () => { paused = true; });
-    row.addEventListener('mouseleave', () => { paused = false; });
-    const apply = () => {
-      items.forEach((n, k) => n.classList.toggle('is-active', k === i));
-      if (isPhone()) items[i]?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    const n = items.length;
+    let c = items.findIndex(el => el.dataset.d === '0'), paused = false, downX = 0;
+    const offset = (k: number) => { const d = (((k - c) % n) + n) % n; return d > n / 2 - 1 ? d - n : d; };
+    const turn = (by: number) => {
+      c = (((c + by) % n) + n) % n;
+      items.forEach((el, k) => {
+        const p = offset(k);
+        el.style.setProperty('--p', String(p));
+        el.dataset.d = Math.abs(p) > 2 ? 'off' : String(Math.abs(p));
+      });
     };
-    const step = () => {
-      if (paused) return;
-      i = (i + 1) % items.length;
-      apply();
-    };
-    new IntersectionObserver((es, io) => {
-      if (es.some(e => e.isIntersecting)) { apply(); window.setTimeout(step, 600); timer = window.setInterval(step, 2600); io.disconnect(); }
-    }, { threshold: 0.25 }).observe(row);
-    window.addEventListener('beforeunload', () => { if (timer) window.clearInterval(timer); });
+    // Mouse only: a tap fires enter without a matching leave.
+    row.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') paused = true; });
+    row.addEventListener('pointerleave', () => { paused = false; });
+    row.addEventListener('pointerdown', e => { downX = e.clientX; });
+    row.addEventListener('pointerup', e => {
+      const dx = e.clientX - downX;
+      if (Math.abs(dx) > 30) return turn(dx < 0 ? 1 : -1);
+      const k = items.indexOf((e.target as HTMLElement).closest<HTMLElement>('.stat')!);
+      if (k >= 0) turn(offset(k));
+    });
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      new IntersectionObserver((es, io) => {
+        if (es.some(e => e.isIntersecting)) { window.setInterval(() => { if (!paused && !document.hidden) turn(1); }, 2600); io.disconnect(); }
+      }, { threshold: 0.25 }).observe(row);
+    }
   }
 </script>

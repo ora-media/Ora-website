@@ -80,9 +80,6 @@ const groups: Item[][] = [
   photoSet('products/', [11, 11, 11], 'products'),
   [
     ...photoSet('schools/', [11, 9], 'schools', ['Graduation', 'Graduation'], true),
-    // slide4 (framed) sits above the wide panoramics in the regular
-    // masonry — same tile size as every other schools photo.
-    ...range(3).map(k => ({ src: `/images/work/photography/schools/slide4/${k}.jpg`, type: 'photo' as const, ind: 'schools', title: 'Graduation', noExpand: true })),
     // slide3 (panoramic group shots) are the only wide/feature tiles.
     ...range(3).map(k => ({ src: `/images/work/photography/schools/slide3/${k}.jpg`, type: 'photo' as const, ind: 'schools', title: 'Graduation', noExpand: true, wide: true })),
   ],
@@ -93,6 +90,8 @@ for (let i = 0; groups.some(g => i < g.length); i++) for (const g of groups) if 
 const videoItems  = items.filter(it => it.type === 'video');
 const normalItems = items.filter(it => it.type !== 'video' && !it.wide);
 const wideItems   = items.filter(it => it.type !== 'video' &&  it.wide);
+// slide4 (booth + framed prints) gets its own captioned block below the grid.
+const featureItems: Item[] = range(3).map(k => ({ src: `/images/work/photography/schools/slide4/${k}.jpg`, type: 'photo' as const, ind: 'schools', title: 'Graduation', noExpand: true }));
 const isWideVideo = (ar?: string) => {
   if (!ar) return false;
   const [w, h] = ar.split('/').map(s => parseFloat(s.trim()));
@@ -308,6 +307,21 @@ const isWideVideo = (ar?: string) => {
         ))}
       </div>
     )}
+    <div class="w-feature" data-masonry>
+      <div class="w-feature-text">
+        <h2>Event Coverage &amp; Graduation Photography</h2>
+        <p>Our team provides professional event coverage and sets up a dedicated photography booth at the venue, where students can take memorable photos with their families and certificates. Each photo is then professionally printed, framed, and delivered to the families as a keepsake of their special day.</p>
+      </div>
+      <div class="w-feature-grid">
+        {featureItems.map(it => (
+          <figure class="g-tile no-expand" data-type={it.type} data-ind={it.ind}>
+            <div class="g-media">
+              <img src={it.src} alt={`${it.title} — ${medLabel[it.type]}`} loading="lazy" decoding="async" draggable="false" onerror="this.closest('.g-tile').dataset.broken=''" />
+            </div>
+          </figure>
+        ))}
+      </div>
+    </div>
   </section>
 
   <!-- ═══════════ LIGHTBOX ═══════════ -->
@@ -874,6 +888,18 @@ const isWideVideo = (ar?: string) => {
   .w-wide-list { display: flex; flex-direction: column; gap: 16px; margin-top: 16px; }
   .g-tile.is-wide { width: 100%; margin: 0; }
 
+  /* Captioned block: heading + paragraph over three photos. Hides itself
+     when the filters leave none of its tiles visible. */
+  .w-feature { margin-top: 72px; font-family: 'Madani', sans-serif; }
+  .w-feature:not(:has(.g-tile:not([hidden], [data-broken]))) { display: none; }
+  .w-feature-text { max-width: 760px; margin-bottom: 28px; }
+  .w-feature-text h2 { margin: 0 0 14px; font-weight: 800; font-size: clamp(24px, 3vw, 36px); line-height: 1.15; color: #F3EDE4; }
+  .w-feature-text p { margin: 0; font-size: 16px; line-height: 1.7; color: #b5aca2; }
+  .w-feature-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .w-feature-grid .g-tile { margin: 0; }
+  .w-feature-grid .g-media { aspect-ratio: 4 / 5; }
+  .w-feature-grid .g-media img { height: 100%; object-fit: cover; }
+
   .g-media {
     position: relative; overflow: hidden; border-radius: 14px;
     background: #0e0b10;
@@ -1004,6 +1030,9 @@ const isWideVideo = (ar?: string) => {
 
     .w-gallery { padding-top: 28px; padding-bottom: 72px; }
     .w-masonry { columns: 2; column-gap: 10px; }
+    .w-feature { margin-top: 48px; }
+    .w-feature-grid { grid-template-columns: 1fr; gap: 10px; }
+    .w-feature-text p { font-size: 15px; }
     .g-tile { margin-bottom: 18px; }
     .g-media { border-radius: 12px; }
     .g-badge { top: 8px; right: 8px; height: 26px; font-size: 11px; padding: 0 10px 0 8px; }
