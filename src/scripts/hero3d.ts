@@ -501,6 +501,8 @@ export function initHero3D(canvas: HTMLCanvasElement) {
   // ── Resize ────────────────────────────────────────────────────────────
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
+    // Pixel budget: big/hi-dpi screens drop resolution instead of frame rate.
+    renderer.setPixelRatio(Math.min(dpr, Math.sqrt(8e6 / (w * h))));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     setCameraDistance(h);

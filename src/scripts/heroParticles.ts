@@ -167,6 +167,9 @@ export function initHeroParticles(canvas: HTMLCanvasElement, host: HTMLElement):
   const resize = () => {
     W = host.clientWidth || window.innerWidth;
     H = host.clientHeight || window.innerHeight;
+    // Pixel budget: big/hi-dpi screens drop resolution instead of frame rate.
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75, Math.sqrt(8e6 / (W * H))));
+    uniforms.uPixelRatio.value = renderer.getPixelRatio();
     renderer.setSize(W, H, false);
     camera.left = -W / 2; camera.right = W / 2;
     camera.top = H / 2; camera.bottom = -H / 2;

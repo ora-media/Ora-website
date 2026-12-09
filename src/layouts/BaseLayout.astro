@@ -3,27 +3,22 @@ import '../styles/global.css';
 interface Props { title?: string; description?: string; }
 const { title = 'Ora Digital Media', description = "Content, strategy and growth built as one system. Let's make something that actually moves." } = Astro.props;
 
-// Classic CSS "streaming stars" technique — one element per size class with a
-// giant multi-value box-shadow that paints hundreds of stars, translated
-// continuously upward for the space-flight look (as in sarazond/LYGbwj).
+// Streaming starfield: each layer is a square SVG tile of stars, repeated
+// as a background so it covers any screen size, and translated up by one
+// tile height on a loop. Tiles differ in size so the repeat never lines up.
 const rand = (() => { let s = 20260806; return () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; }; })();
-const FIELD_W = 2000;   // horizontal spread the shadows are laid out across
-const FIELD_H = 2000;   // vertical spread — must match keyframe translateY
-
-const makeStars = (count: number) => {
-  const parts: string[] = [];
-  for (let i = 0; i < count; i++) {
-    const x = Math.floor(rand() * FIELD_W);
-    const y = Math.floor(rand() * FIELD_H);
-    parts.push(`${x}px ${y}px #fff`);
-  }
-  return parts.join(', ');
+const makeLayer = (tile: number, count: number, size: number, speed: number) => {
+  let d = '';
+  for (let i = 0; i < count; i++) d += `M${Math.floor(rand() * tile)} ${Math.floor(rand() * tile)}h0`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${tile}" height="${tile}"><path d="${d}" stroke="#fff" stroke-width="${size}" stroke-linecap="${size > 1 ? 'round' : 'square'}"/></svg>`;
+  return `--tile:${tile}px;--dur:${tile / speed}s;background-image:url("data:image/svg+xml,${encodeURIComponent(svg)}");`;
 };
-
-// Three layers — small (many, fast), medium (some, mid), big (few, slow).
-const starsSmall  = makeStars(700);
-const starsMedium = makeStars(200);
-const starsBig    = makeStars(100);
+// tile px, star count, star px, drift px/s — small (many, fast) to big (few, slow).
+const starLayers = [
+  { cls: 'stars-small',  style: makeLayer(1000, 175, 1, 40) },
+  { cls: 'stars-medium', style: makeLayer(1400, 100, 2, 20) },
+  { cls: 'stars-big',    style: makeLayer(1800,  80, 3, 40 / 3) },
+];
 ---
 <!DOCTYPE html>
 <html lang="en">
@@ -42,13 +37,9 @@ const starsBig    = makeStars(100);
       <div aria-hidden="true" class="bg-gradient"></div>
       <div aria-hidden="true" class="bg-glows"></div>
 
-      <!-- Site-wide starfield: three layers of streaming stars painted with a
-           multi-value box-shadow (sarazond/LYGbwj technique). Each layer's
-           ::after duplicates the shadow FIELD_H below so the loop is seamless. -->
+      <!-- Site-wide starfield: three tiled layers streaming upward. -->
       <div aria-hidden="true" class="stars-field">
-        <div class="stars stars-small"  style={`box-shadow: ${starsSmall};  --shadows-small: ${starsSmall};`}></div>
-        <div class="stars stars-medium" style={`box-shadow: ${starsMedium}; --shadows-medium: ${starsMedium};`}></div>
-        <div class="stars stars-big"    style={`box-shadow: ${starsBig};    --shadows-big: ${starsBig};`}></div>
+        {starLayers.map(l => <div class={`stars ${l.cls}`} style={l.style}></div>)}
       </div>
 
       <slot />
@@ -77,51 +68,24 @@ const starsBig    = makeStars(100);
       }
       .bg-glows { display: none; }
 
-      /* ── Streaming starfield (sarazond/LYGbwj technique) ──────
-         Each .stars layer is a single 1×1 (or larger) element with a giant
-         multi-value box-shadow that paints hundreds of white dots across a
-         2000×2000 field. A ::after clone is placed 2000px below via JS so
-         the layer can translate up 2000px seamlessly on a linear loop. */
+      /* ── Streaming starfield ──────────────────────────────────
+         Each layer is one tile taller than the viewport and slides up by
+         exactly one tile, so the loop is seamless at any screen size. */
       .stars-field {
         position: fixed; inset: 0; z-index: -2;
         pointer-events: none;
         overflow: hidden;
       }
-      .stars,
-      .stars::after {
-        position: absolute;
-        left: 0; top: 0;
-        background: transparent;
-        border-radius: 50%;
+      .stars {
+        position: absolute; left: 0; top: 0; width: 100%;
+        height: calc(100% + var(--tile));
+        background-size: var(--tile) var(--tile);
+        animation: starStream var(--dur) linear infinite;
+        will-change: transform;
       }
-      .stars::after {
-        content: "";
-        top: 2000px;                    /* == FIELD_H */
-      }
-      .stars-small,
-      .stars-small::after  { width: 1px; height: 1px; }
-      .stars-medium,
-      .stars-medium::after { width: 2px; height: 2px; }
-      .stars-big,
-      .stars-big::after    { width: 3px; height: 3px; }
-
-      .stars-small  { animation: starStream  50s linear infinite; }
-      .stars-medium { animation: starStream 100s linear infinite; }
-      .stars-big    { animation: starStream 150s linear infinite; }
-
-      /* Duplicate each layer's box-shadow onto its ::after via the CSS
-         variable declared inline. This makes the loop seamless. */
-      .stars-small::after  { box-shadow: var(--shadows-small); }
-      .stars-medium::after { box-shadow: var(--shadows-medium); }
-      .stars-big::after    { box-shadow: var(--shadows-big); }
-
       @keyframes starStream {
-        from { transform: translateY(0); }
-        to   { transform: translateY(-2000px); }   /* == FIELD_H, seamless loop */
+        to { transform: translateY(calc(-1 * var(--tile))); }
       }
-
-      /* Subtle twinkle — pulses the whole layer's opacity between two soft
-         extremes. Cheap: only one animation per layer, not per star. */
       .stars-small  { opacity: .9; }
       .stars-medium { opacity: .85; }
       .stars-big    { opacity: .8; }

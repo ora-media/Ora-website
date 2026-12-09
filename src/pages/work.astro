@@ -141,6 +141,7 @@ const isWideVideo = (ar?: string) => {
   {videoItems.length > 0 && (
     <>
       <section class="v-section v-4a" data-rail-wrap="4a" hidden>
+        <div class="v-pin">
         <div class="v-stage">
           <div class="v-rail" data-rail="4a" tabindex="0">
             {videoItems.map(v => (
@@ -182,9 +183,11 @@ const isWideVideo = (ar?: string) => {
             <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
         </div>
+        </div>
       </section>
 
       <section class="v-section v-5a" data-rail-wrap="5a" hidden>
+        <div class="v-pin">
         <div class="v-header">
           <div class="v-info">
             <p class="v-pos" data-rail-pos="5a"></p>
@@ -229,6 +232,7 @@ const isWideVideo = (ar?: string) => {
           <div class="v-fade v-fade-r" aria-hidden="true"></div>
         </div>
         <div class="v-divider" aria-hidden="true"></div>
+        </div>
       </section>
     </>
   )}
@@ -627,23 +631,31 @@ const isWideVideo = (ar?: string) => {
       return best;
     };
 
+    let playTimer = 0;
+    const stopCard = (c: HTMLElement) => {
+      const vv = c.querySelector<HTMLVideoElement>('video');
+      if (vv) { vv.pause(); if (vv.readyState) vv.currentTime = 0.1; }
+      const p = c.querySelector<HTMLElement>('.v-progress'); if (p) p.style.width = '0%';
+    };
     const setActive = (card: HTMLElement) => {
       if (card === activeCard) return;
       const prev = activeCard;
       activeCard = card;
-      cards.forEach(c => c.classList.toggle('is-active', c === card));
+      prev?.classList.remove('is-active');
+      card.classList.add('is-active');
       const orig = origOf(card);
       const newV = card.querySelector<HTMLVideoElement>('video');
       const prevV = prev?.querySelector<HTMLVideoElement>('video') ?? null;
 
       if (orig !== activeOrig) {
         activeOrig = orig;
-        cards.forEach(c => {
-          const vv = c.querySelector<HTMLVideoElement>('video');
-          if (!vv) return;
-          if (c === card && !reduced) { vv.muted = true; vv.play().catch(() => {}); }
-          else { vv.pause(); try { vv.currentTime = 0.1; } catch {} const p = c.querySelector<HTMLElement>('.v-progress'); if (p) p.style.width = '0%'; }
-        });
+        if (prev) stopCard(prev);
+        // Play only once the card has settled, so scrolling past a run of
+        // videos doesn't start loading every one of them.
+        window.clearTimeout(playTimer);
+        playTimer = window.setTimeout(() => {
+          if (activeCard === card && newV && !reduced) { newV.muted = true; newV.play().catch(() => {}); }
+        }, 220);
         const vOrigs = originals.filter(c => !c.hidden);
         const rank = vOrigs.findIndex(c => origOf(c) === orig);
         if (posEl)  posEl.textContent  = `${pad2(rank + 1)} / ${pad2(vOrigs.length)}`;
@@ -698,12 +710,13 @@ const isWideVideo = (ar?: string) => {
       let i = cards.indexOf(activeCard) + dir;
       while (i >= 0 && i < cards.length && cards[i].hidden) i += dir;
       if (i < 0 || i >= cards.length) return;
-      scrollTo(cards[i]);
+      if (pinned) pageTo(cards[i]); else scrollTo(cards[i]);
     };
 
     cards.forEach(c => {
       c.addEventListener('click', () => {
         if (c.classList.contains('is-active')) openAt(c, originals.filter(o => !o.hidden));
+        else if (pinned) pageTo(c);
         else scrollTo(c);
       });
       c.addEventListener('keydown', e => {
@@ -722,6 +735,53 @@ const isWideVideo = (ar?: string) => {
       else if (e.key === 'ArrowRight') { e.preventDefault(); stepBy(1); }
     });
 
+    // Pin: the section stays fixed while page scroll walks through every
+    // video (PIN_STEP px each), then releases to the grid below.
+    const PIN_STEP = 180;
+    const pin = section.querySelector<HTMLElement>('.v-pin');
+    const pinned = !!pin && !reduced;
+    let pinTop = 0;
+    const pinList = () => originals.filter(c => !c.hidden);
+    const pinLayout = () => {
+      if (!pinned || section.hidden) return;
+      section.classList.add('is-pinned');
+      pinTop = Math.max(0, Math.round((window.innerHeight - pin!.offsetHeight) / 2));
+      section.style.setProperty('--pin-top', `${pinTop}px`);
+      section.style.height = `${pin!.offsetHeight + Math.max(0, pinList().length - 1) * PIN_STEP}px`;
+    };
+    // Rail position follows page scroll: `want` tracks the scroll position
+    // exactly, the rail eases toward it each frame (so wheel notches don't
+    // jump), and once scrolling stops it settles on the nearest video.
+    let want = 0, curX = 0, glide = 0, settle = 0;
+    const tick = () => {
+      const d = want - curX;
+      curX = Math.abs(d) < 0.5 ? want : curX + d * 0.16;
+      rail.scrollLeft = curX;
+      glide = curX === want ? 0 : requestAnimationFrame(tick);
+    };
+    const pinSync = (jump = false) => {
+      if (!pinned || section.hidden) return;
+      const list = pinList(); if (!list.length) return;
+      const f = Math.min(list.length - 1, Math.max(0, (pinTop - section.getBoundingClientRect().top) / PIN_STEP));
+      const i = Math.floor(f);
+      const a = centreOf(list[i]), b = centreOf(list[Math.min(i + 1, list.length - 1)]);
+      want = a + (b - a) * (f - i);
+      if (jump) curX = want;
+      if (!glide) glide = requestAnimationFrame(tick);
+      window.clearTimeout(settle);
+      settle = window.setTimeout(() => { want = centreOf(list[Math.round(f)]); if (!glide) glide = requestAnimationFrame(tick); }, 160);
+    };
+    // While pinned, arrows and clicks move the page so both stay in step.
+    const pageTo = (c: HTMLElement) => {
+      const rank = pinList().findIndex(o => origOf(o) === origOf(c));
+      if (rank < 0) return;
+      window.scrollTo({ top: window.scrollY + section.getBoundingClientRect().top - pinTop + rank * PIN_STEP, behavior });
+    };
+    if (pinned) {
+      window.addEventListener('scroll', () => pinSync(), { passive: true });
+      window.addEventListener('resize', () => { pinLayout(); pinSync(true); });
+    }
+
     new IntersectionObserver(es => es.forEach(e => {
       if (!e.isIntersecting) cards.forEach(c => c.querySelector<HTMLVideoElement>('video')?.pause());
       else if (!reduced && activeCard) activeCard.querySelector<HTMLVideoElement>('video')?.play().catch(() => {});
@@ -734,10 +794,12 @@ const isWideVideo = (ar?: string) => {
 
     return {
       reset: () => {
-        const target = firstVis();
+        pinLayout(); pinSync(true);
+        const target = pinned ? nearest() : firstVis();
         if (!target) { activeCard = null; activeOrig = -1; return; }
         teleporting = true;
-        rail.scrollTo({ left: centreOf(target), behavior: 'auto' });
+        if (!pinned) rail.scrollTo({ left: centreOf(target), behavior: 'auto' });
+        if (activeCard) { stopCard(activeCard); activeCard.classList.remove('is-active'); }
         activeCard = null; activeOrig = -1;
         setActive(target);
         requestAnimationFrame(() => { teleporting = false; });
@@ -1055,6 +1117,10 @@ const isWideVideo = (ar?: string) => {
   /* ── Centre-stage video rail ────────────────────────────────────── */
   .v-section { position: relative; }
   .v-section[hidden] { display: none; }
+  /* Pinned: the section is made taller than its content (height set in JS)
+     and the content sticks while page scroll walks through the videos. */
+  .v-section.is-pinned .v-pin { position: sticky; top: var(--pin-top, 0px); }
+  .v-section.is-pinned .v-rail { overflow-x: hidden; scroll-snap-type: none; }
   .v-4a { --wp: 292px; --wl: 924px; --gap: 24px; --fade: 120px; --pt: 40px; --pb: 28px; }
   .v-5a { --wp: 236px; --wl: 746px; --gap: 20px; --fade: 120px; --pt: 32px; --pb: 32px; }
 
@@ -1141,7 +1207,7 @@ const isWideVideo = (ar?: string) => {
     .v-4a .v-footer .v-info { width: auto; }
     .v-4a .v-title { font-size: 20px; line-height: 1.2; }
     /* 5a on mobile: no divider, no arrows; show position+title centred below the rail. */
-    .v-5a { display: flex; flex-direction: column; }
+    .v-5a .v-pin { display: flex; flex-direction: column; }
     .v-5a .v-stage { order: 1; }
     .v-5a .v-header { order: 2; flex-direction: column; align-items: center; padding: 0 20px 28px; }
     .v-5a .v-header .v-info { text-align: center; }
