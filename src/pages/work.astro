@@ -4,6 +4,7 @@ import Nav from '../components/Nav.astro';
 import Footer from '../components/Footer.astro';
 import GetStartedModal from '../components/GetStartedModal.astro';
 import workVideos from '../data/work-videos.json';
+import imageDims from '../data/work-image-dims.json';
 
 // Videos are served from Cloudflare R2 in production (PUBLIC_MEDIA_BASE).
 const MEDIA_BASE = import.meta.env.PUBLIC_MEDIA_BASE ?? '';
@@ -78,7 +79,7 @@ const groups: Item[][] = [
   photoSet('real-estate/', [11, 11, 11, 11], 'real-estate'),
   social.flatMap(c => range(16).map(n => ({ src: `/images/work/social/${c.id}/${n}.jpg`, type: 'social' as const, ind: 'food-beverage', title: c.title, desc: c.desc }))),
   photoSet('hospitality/', [11, 7], 'hospitality'),
-  photoSet('products/', [11, 11, 11], 'products'),
+  photoSet('products/', [11, 11, 11, 11, 11], 'products'),
   [
     ...photoSet('schools/', [11, 9], 'schools', ['Graduation', 'Graduation'], true),
     // slide3 (panoramic group shots) are the only wide/feature tiles.
@@ -93,6 +94,9 @@ const normalItems = items.filter(it => it.type !== 'video' && !it.wide);
 const wideItems   = items.filter(it => it.type !== 'video' &&  it.wide);
 // slide4 (booth + framed prints) gets its own captioned block below the grid.
 const featureItems: Item[] = range(3).map(k => ({ src: `/images/work/photography/schools/slide4/${k}.jpg`, type: 'photo' as const, ind: 'schools', title: 'Graduation', noExpand: true }));
+// Grid tiles show a small webp (scripts/build-thumbs.mjs); the lightbox opens the original.
+const thumb = (src: string) => src.replace('/images/work/', '/images/work/thumbs/').replace(/\.jpg$/, '.webp');
+const dim = (src: string) => (imageDims as Record<string, { w: number; h: number }>)[src];
 const isWideVideo = (ar?: string) => {
   if (!ar) return false;
   const [w, h] = ar.split('/').map(s => parseFloat(s.trim()));
@@ -266,7 +270,7 @@ const isWideVideo = (ar?: string) => {
                 <span class="g-progress" aria-hidden="true"></span>
               </>
             ) : (
-              <img src={it.src} alt={`${it.title} — ${medLabel[it.type]}`} loading={i < 12 ? 'eager' : 'lazy'} decoding="async" draggable="false" onerror="this.closest('.g-tile').dataset.broken=''" />
+              <img src={thumb(it.src)} width={dim(it.src)?.w} height={dim(it.src)?.h} alt={`${it.title} — ${medLabel[it.type]}`} loading={i < 12 ? 'eager' : 'lazy'} decoding="async" draggable="false" onerror="this.closest('.g-tile').dataset.broken=''" />
             )}
             <figcaption class="g-cap g-cap-over">
               <span class="g-title">{it.title}</span>
@@ -297,7 +301,7 @@ const isWideVideo = (ar?: string) => {
             aria-label={it.noExpand ? undefined : `Open ${it.title}`}
           >
             <div class="g-media" style={it.aspect ? `aspect-ratio: ${it.aspect};` : undefined}>
-              <img src={it.src} alt={`${it.title} — ${medLabel[it.type]}`} loading="lazy" decoding="async" draggable="false" onerror="this.closest('.g-tile').dataset.broken=''" />
+              <img src={thumb(it.src)} width={dim(it.src)?.w} height={dim(it.src)?.h} alt={`${it.title} — ${medLabel[it.type]}`} loading="lazy" decoding="async" draggable="false" onerror="this.closest('.g-tile').dataset.broken=''" />
               <figcaption class="g-cap g-cap-over">
                 <span class="g-title">{it.title}</span>
                 <span class="g-cat">{indLabel[it.ind]} · {medLabel[it.type]}</span>
@@ -320,7 +324,7 @@ const isWideVideo = (ar?: string) => {
         {featureItems.map(it => (
           <figure class="g-tile no-expand" data-type={it.type} data-ind={it.ind}>
             <div class="g-media">
-              <img src={it.src} alt={`${it.title} — ${medLabel[it.type]}`} loading="lazy" decoding="async" draggable="false" onerror="this.closest('.g-tile').dataset.broken=''" />
+              <img src={thumb(it.src)} width={dim(it.src)?.w} height={dim(it.src)?.h} alt={`${it.title} — ${medLabel[it.type]}`} loading="lazy" decoding="async" draggable="false" onerror="this.closest('.g-tile').dataset.broken=''" />
             </div>
           </figure>
         ))}
